@@ -1,0 +1,47 @@
+// SPDX-License-Identifier: GPL-2.0
+/*
+ *  Copyright (C) 2026 Syntacore
+ */
+
+/ {
+	chosen {
+		opensbi-domains {
+			plic_reg: plic_reg {
+				compatible = "opensbi,domain,memregion";
+				base = <0xffffff 0xf0000000>;
+				devices = <&plic>;
+				order = <27>;
+				mmio;
+			};
+		};
+	};
+
+	soc {
+		cluster_bus {
+			plic: interrupt-controller@fffffff0000000 {
+				compatible = "syntacore,plic";
+				reg = <0xffffff 0xf0000000 0 0x8000000>;
+				reg-names = "control";
+				#interrupt-cells = <2>;
+				interrupt-controller;
+
+				interrupts-extended = <
+					&cpu0_intc 11 &cpu0_intc 9
+					&cpu1_intc 11 &cpu1_intc 9
+					&cpu2_intc 11 &cpu2_intc 9
+					&cpu3_intc 11 &cpu3_intc 9
+#if SCR_OCTA_CORE
+					&cpu4_intc 11 &cpu4_intc 9
+					&cpu5_intc 11 &cpu5_intc 9
+					&cpu6_intc 11 &cpu6_intc 9
+					&cpu7_intc 11 &cpu7_intc 9
+#endif
+				>;
+
+				riscv,ndev = <255>;
+				riscv,max-priority = <7>;
+				scr,mode_base = <0x4000000>;
+			};
+		};
+	};
+};

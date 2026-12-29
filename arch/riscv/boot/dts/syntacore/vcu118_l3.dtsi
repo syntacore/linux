@@ -14,6 +14,7 @@
 	#size-cells = <2>;
 
 	chosen {
+		stdout-path = "serial";
 
 		opensbi-domains {
 			compatible = "opensbi,domain,config";
@@ -97,18 +98,11 @@
 				system-suspend-allowed;
 			};
 		};
+	};
 
-		scr-root-domain {
-			#address-cells = <2>;
-			#size-cells = <2>;
-
-			compatible = "syntacore,root-domain";
-
-			ocram@2000000 {
-				reg = <0x00 0x2000000 0x00 0x80000>;
-				flags = <(SCR_PMP_MMODE_READ | SCR_PMP_MMODE_WRITE)>;
-			};
-		};
+	aliases {
+		ethernet = &axi_ethernet_0;
+		serial = &uart0;
 	};
 
 	memory@400000000 {
@@ -135,6 +129,10 @@
 			#clock-cells = <0x00>;
 			clock-frequency = <SYSCLK>;
 		};
+	};
+
+	cpus {
+		timebase-frequency = <1000000>;
 	};
 
 	firmware {

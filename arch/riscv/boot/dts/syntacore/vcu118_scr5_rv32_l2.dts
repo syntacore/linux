@@ -6,23 +6,17 @@
 /dts-v1/;
 
 #define SYSCLK 65000000
+#define SCR_ACLINT 1
 
 #include "scr5_rv32.dtsi"
 #include "vcu118_l2.dtsi"
+#include "plic_v1.dtsi"
 
 / {
 	model = "IPDEV VCU118 SCR5 RV32 L2 prototype";
 
-	aliases {
-		ethernet = &axi_ethernet_0;
-		serial = &uart0;
-	};
-
 	chosen {
 		bootargs = "earlycon=sbi console=ttyS0,115200 initrdmem=0x30000000,128M net.ifnames=0";
-		stdout-path = "serial";
-
-		/delete-node/ scr-root-domain;
 
 		opensbi-domains {
 			dram_reg: dram_reg {
@@ -34,10 +28,6 @@
 				order = <22>;
 			};
 		};
-	};
-
-	cpus {
-		timebase-frequency = <1000000>;
 	};
 
 	memory@0 {

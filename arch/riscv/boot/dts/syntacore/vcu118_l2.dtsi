@@ -14,6 +14,7 @@
 	#size-cells = <2>;
 
 	chosen {
+		stdout-path = "serial";
 
 		opensbi-domains {
 			compatible = "opensbi,domain,config";
@@ -45,13 +46,17 @@
 				order = <23>;
 				mmio;
 			};
-			plic_reg: plic_reg {
+
+#if SCR_ACLINT
+			aclint_reg: aclint_reg {
 				compatible = "opensbi,domain,memregion";
-				base = <0xffffff 0xfe000000>;
-				devices = <&plic>;
-				order = <25>;
+				base = <0xffffff 0xfc000000>;
+				devices = <&aclint>;
+				order = <17>;
 				mmio;
 			};
+#endif
+
 
 			tdomain: trusted-domain {
 				compatible = "opensbi,domain,instance";
@@ -80,25 +85,24 @@
 					<&mmio_reg (SCR_PMP_MMODE_READ | SCR_PMP_MMODE_WRITE |
 						    SCR_PMP_SUMODE_READ | SCR_PMP_SUMODE_WRITE |
 						    SCR_PMA_UNC)>,
+#if SCR_ACLINT
+					<&aclint_reg (SCR_PMP_MMODE_READ | SCR_PMP_MMODE_WRITE |
+							SCR_PMP_SUMODE_READ | SCR_PMP_SUMODE_WRITE |
+							SCR_PMA_UNC)>,
+#endif
 					<&plic_reg (SCR_PMP_MMODE_READ | SCR_PMP_MMODE_WRITE |
 						    SCR_PMP_SUMODE_READ | SCR_PMP_SUMODE_WRITE |
 						    SCR_PMA_UNC)>;
+
 				system-reset-allowed;
 				system-suspend-allowed;
 			};
 		};
+	};
 
-		scr-root-domain {
-			#address-cells = <2>;
-			#size-cells = <2>;
-
-			compatible = "syntacore,root-domain";
-
-			ocram@ffffffffffff0000 {
-				reg = <0xffffffff 0xffff0000 0x00 0x8000>;
-				flags = <(SCR_PMP_MMODE_READ | SCR_PMP_MMODE_WRITE)>;
-			};
-		};
+	aliases {
+		ethernet = &axi_ethernet_0;
+		serial = &uart0;
 	};
 
 	memory@0 {
@@ -127,6 +131,10 @@
 		};
 	};
 
+	cpus {
+		timebase-frequency = <1000000>;
+	};
+
 	firmware {
 		syntacore,bldid = "0000000000000000";
 	};
@@ -134,8 +142,8 @@
 	scr-fpga-reg {
 		compatible = "syntacore,fpga-reg-v1";
 		syntacore,buildid-reg = <0xffffff 0xff000000>;
-		syntacore,sysclk-reg = <0xffffff 0xff001000>;
-		syntacore,clsclk-reg = <0xffffff 0xff001000>;
+		syntacore,sysclk-reg = <0xffffff 0xff002000>;
+		syntacore,clsclk-reg = <0xffffff 0xff002000>;
 	};
 
 	soc {
@@ -152,64 +160,105 @@
 			ranges;
 			#address-cells = <2>;
 			#size-cells = <2>;
+#if SCR_ACLINT
+			aclint: aclint {
+				#address-cells = <0x02>;
+				#size-cells = <0x01>;
 
-			iccm: iccm {
-				compatible = "syntacore,iccm";
-				mbox-mapping = <
-					&cpu0 0
-					&cpu1 1
-					&cpu2 2
-					&cpu3 3
+				mswi0: mswi@fffffffc000000 {
+					compatible = "riscv,aclint-mswi";
+					reg = <0xffffff 0xfc000000 0x4000>;
+					interrupts-extended = <
+						&cpu0_intc 3
+						&cpu1_intc 3
+						&cpu2_intc 3
+						&cpu3_intc 3
 #if SCR_OCTA_CORE
-					&cpu4 4
-					&cpu5 5
-					&cpu6 6
-					&cpu7 7
+						&cpu4_intc 3
+						&cpu5_intc 3
+						&cpu6_intc 3
+						&cpu7_intc 3
 #endif
-				>;
+					>;
+				};
+
+				mtimer: timer@fffffffc004000 {
+					compatible = "syntacore,aclint-mtimer";
+					reg = <0xffffff 0xfc004000 0x7ff8>,
+							<0xffffff 0xfc00bff8 0x8>,
+							<0xffffff 0xfc010000 0x4>,
+							<0xffffff 0xfc010004 0x4>;
+					reg-names = "mtimecmp", "mtime", "mtimectrl", "mtimediv";
+					clock-frequency = <SYSCLK>;
+					interrupts-extended = <
+						&cpu0_intc 7
+						&cpu1_intc 7
+						&cpu2_intc 7
+						&cpu3_intc 7
+#if SCR_OCTA_CORE
+						&cpu4_intc 7
+						&cpu5_intc 7
+						&cpu6_intc 7
+						&cpu7_intc 7
+#endif
+					>;
+				};
+
+				sswi0: sswi@fffffffc00c000 {
+					compatible = "riscv,aclint-sswi";
+					reg = <0xffffff 0xfc00c000 0x4000>;
+					interrupt-controller;
+					#interrupt-cells = <0>;
+					interrupts-extended = <
+						&cpu0_intc 1
+						&cpu1_intc 1
+						&cpu2_intc 1
+						&cpu3_intc 1
+#if SCR_OCTA_CORE
+						&cpu4_intc 1
+						&cpu5_intc 1
+						&cpu6_intc 1
+						&cpu7_intc 1
+#endif
+					>;
+				};
 			};
 
-			mtimer: timer@fffffff0040000 {
-				compatible = "syntacore,mtimer";
-				reg = <0xffffff 0xf0040000 0 0x1000>;
-				clock-frequency = <SYSCLK>;
-				interrupts-extended = <
-					&cpu0_intc 7
-					&cpu1_intc 7
-					&cpu2_intc 7
-					&cpu3_intc 7
+#else
+                       iccm: iccm {
+                               compatible = "syntacore,iccm";
+                               mbox-mapping = <
+                                       &cpu0 0
+                                       &cpu1 1
+                                       &cpu2 2
+                                       &cpu3 3
 #if SCR_OCTA_CORE
-					&cpu4_intc 7
-					&cpu5_intc 7
-					&cpu6_intc 7
-					&cpu7_intc 7
+                                       &cpu4 4
+                                       &cpu5 5
+                                       &cpu6 6
+                                       &cpu7 7
 #endif
-				>;
-			};
+                               >;
+                       };
 
-			plic: interrupt-controller@fffffffe000000 {
-				compatible = "syntacore,plic";
-				reg = <0xffffff 0xfe000000 0 0x1000000>;
-				reg-names = "control";
-
-				#interrupt-cells = <2>;
-				interrupt-controller;
-				interrupts-extended = <
-					&cpu0_intc 11 &cpu0_intc 9
-					&cpu1_intc 11 &cpu1_intc 9
-					&cpu2_intc 11 &cpu2_intc 9
-					&cpu3_intc 11 &cpu3_intc 9
+                       mtimer: timer@fffffff0040000 {
+                               compatible = "syntacore,mtimer";
+                               reg = <0xffffff 0xf0040000 0 0x1000>;
+                               clock-frequency = <SYSCLK>;
+                               interrupts-extended = <
+                                       &cpu0_intc 7
+                                       &cpu1_intc 7
+                                       &cpu2_intc 7
+                                       &cpu3_intc 7
 #if SCR_OCTA_CORE
-					&cpu4_intc 11 &cpu4_intc 9
-					&cpu5_intc 11 &cpu5_intc 9
-					&cpu6_intc 11 &cpu6_intc 9
-					&cpu7_intc 11 &cpu7_intc 9
+                                       &cpu4_intc 7
+                                       &cpu5_intc 7
+                                       &cpu6_intc 7
+                                       &cpu7_intc 7
 #endif
-				>;
-
-				riscv,ndev = <16>;
-				riscv,max-priority = <7>;
-			};
+                               >;
+                       };
+#endif
 
 			scr_l2_cache: cache-controller@fffffff0041000 {
 				compatible = "syntacore,l2-cache";
