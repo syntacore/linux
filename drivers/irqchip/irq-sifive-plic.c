@@ -99,6 +99,8 @@ static DEFINE_PER_CPU(struct plic_handler, plic_handlers);
 static int plic_scr_irq_set_type(struct irq_data *d, unsigned int type)
 {
 	struct plic_priv *priv = irq_data_get_irq_chip_data(d);
+	u32 scr_mode_base;
+
 	static enum {
 		SCR_IRQ_TYPE_NONE		= 0,
 		SCR_IRQ_TYPE_LEVEL_HIGH		= 1,
@@ -128,7 +130,12 @@ static int plic_scr_irq_set_type(struct irq_data *d, unsigned int type)
 		return -EINVAL;
 	}
 
-	writel(value, priv->regs + SCR_MODE_BASE + d->hwirq * PRIORITY_PER_ID);
+	if (of_property_read_u32(to_of_node(priv->fwnode),
+								"scr,mode_base",
+								&scr_mode_base))
+		scr_mode_base = SCR_MODE_BASE;
+
+	writel(value, priv->regs + scr_mode_base + d->hwirq * PRIORITY_PER_ID);
 
 	return IRQ_SET_MASK_OK;
 }
